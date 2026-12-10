@@ -1,1 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Группы музыкальных инструментов</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #eef3f8;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 { text-align: center; margin-top: 0; }
+  .task {
+    text-align: center;
+    color: #555;
+    margin-bottom: 20px;
+  }
+  #cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    min-height: 150px;
+    padding: 12px;
+    border: 2px dashed #b8c4d0;
+    border-radius: 10px;
+    margin-bottom: 24px;
+  }
+  .card {
+    width: 130px;
+    background: #fff;
+    border: 2px solid #ccc;
+    border-radius: 8px;
+    padding: 6px;
+    text-align: center;
+    cursor: grab;
+    user-select: none;
+  }
+  .card img {
+    width: 100%;
+    height: 100px;
+    object-fit: contain;
+  }
+  .card .label { font-size: 13px; margin-top: 4px; }
+  .card.selected { border-color: #ff9800; box-shadow: 0 0 8px rgba(255,152,0,.6); }
+  .card.correct { border-color: #4caf50; background: #e8f5e9; }
+  .card.wrong { border-color: #f44336; background: #fdecea; }
+  #groups {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .group {
+    width: 240px;
+    min-height: 230px;
+    background: #fff;
+    border: 2px solid #90a4ae;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .group h3 {
+    margin: 0 0 10px 0;
+    text-align: center;
+    color: #37474f;
+    font-size: 16px;
+  }
+  .group .dropzone {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    min-height: 150px;
+    align-content: flex-start;
+  }
+  .group.over { background: #e3f2fd; }
+  .controls {
+    text-align: center;
+    margin-top: 24px;
+  }
+  button {
+    padding: 10px 24px;
+    font-size: 16px;
+    margin: 0 8px;
+    border: none;
+    border-radius: 24px;
+    cursor: pointer;
+    color: #fff;
+    background: #36a5eb;
+  }
+  button:hover { background: #2e73d3; }
+  #result {
+    text-align: center;
+    font-size: 18px;
+    font-weight: bold;
+    margin-top: 14px;
+    min-height: 24px;
+  }
+</style>
+</head>
+<body>
+  <h1>Группы музыкальных инструментов</h1>
+  <p class="task">Определи, к какой группе относится музыкальный инструмент:
+    перетащи карточку мышью или кликни по ней, а затем по нужной группе.</p>
+
+  <div id="cards"></div>
+
+  <div id="groups">
+    <div class="group" data-group="woodwinds">
+      <h3>Деревянные духовые</h3>
+      <div class="dropzone"></div>
+    </div>
+    <div class="group" data-group="brass">
+      <h3>Медные духовые</h3>
+      <div class="dropzone"></div>
+    </div>
+    <div class="group" data-group="strings">
+      <h3>Струнные</h3>
+      <div class="dropzone"></div>
+    </div>
+    <div class="group" data-group="percussion">
+      <h3>Ударные</h3>
+      <div class="dropzone"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="checkBtn">Проверить</button>
+    <button id="resetBtn">Сбросить</button>
+  </div>
+  <div id="result"></div>
+
+<script>
+  // wiki — название статьи Википедии, из которой берётся картинка.
+  // Если картинки нет в интернете, карточка остаётся с названием — это нормально.
+  const items = [
+    { id: 'violin',   name: 'Скрипка',    answer: 'strings',    wiki: ['Скрипка'] },
+    { id: 'cello',    name: 'Виолончель', answer: 'strings',    wiki: ['Виолончель'] },
+    { id: 'bass',     name: 'Контрабас',  answer: 'strings',    wiki: ['Контрабас'] },
+    { id: 'trumpet',  name: 'Труба',      answer: 'brass',      wiki: ['Труба (музыкальный инструмент)', 'Труба'] },
+    { id: 'horn',     name: 'Валторна',   answer: 'brass',      wiki: ['Валторна'] },
+    { id: 'tuba',     name: 'Туба',       answer: 'brass',      wiki: ['Туба'] },
+    { id: 'clarinet', name: 'Кларнет',    answer: 'woodwinds',  wiki: ['Кларнет'] },
+    { id: 'oboe',     name: 'Гобой',      answer: 'woodwinds',  wiki: ['Гобой'] },
+    { id: 'bassoon',  name: 'Фагот',      answer: 'woodwinds',  wiki: ['Фагот'] },
+    { id: 'cymbals',  name: 'Тарелки',    answer: 'percussion', wiki: ['Тарелки (музыкальный инструмент)', 'Тарелка (музыкальный инструмент)'] },
+    { id: 'drum',     name: 'Барабан',    answer: 'percussion', wiki: ['Барабан'] },
+    { id: 'timpani',  name: 'Литавры',    answer: 'percussion', wiki: ['Литавры'] }
+  ];
+
+  const cardsEl = document.getElementById('cards');
+  let selected = null;
+
+  // Создаём карточки
+  items.forEach(it => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.draggable = true;
+    card.id = 'card-' + it.id;
+    card.dataset.answer = it.answer;
+    card.innerHTML =
+      '<img alt="' + it.name + '" style="display:none">' +
+      '<div class="label">' + it.name + '</div>';
+    it._img = card.querySelector('img');
+
+    card.addEventListener('dragstart', e => e.dataTransfer.setData('id', card.id));
+    card.addEventListener('click', () => {
+      if (selected === card) { card.classList.remove('selected'); selected = null; }
+      else {
+        if (selected) selected.classList.remove('selected');
+        selected = card;
+        card.classList.add('selected');
+      }
+    });
+    cardsEl.appendChild(card);
+  });
+
+  // Подтягиваем картинки из Википедии (если есть интернет)
+  async function loadImages() {
+    items.forEach(async it => {
+      for (const title of it.wiki) {
+        try {
+          const r = await fetch(
+            'https://ru.wikipedia.org/api/rest_v1/page/summary/' +
+            encodeURIComponent(title));
+          if (!r.ok) continue;
+          const j = await r.json();
+          if (j.thumbnail && j.thumbnail.source) {
+            it._img.src = j.thumbnail.source;
+            it._img.style.display = '';
+            return;
+          }
+        } catch (e) { /* сети нет — остаётся подпись */ }
+      }
+    });
+  }
+  loadImages();
+
+  // Обработка зон перетаскивания (исходная стопка + группы)
+  document.querySelectorAll('.group, #cards').forEach(zone => {
+    zone.addEventListener('dragover', e => {
+      e.preventDefault();
+      zone.classList.add('over');
+    });
+    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('over');
+      const card = document.getElementById(e.dataTransfer.getData('id'));
+      if (card) placeCard(card, zone);
+    });
+    // Клик по группе, если карточка выбрана
+    zone.addEventListener('click', e => {
+      if (selected && (zone.classList.contains('group') || zone.id === 'cards')) {
+        placeCard(selected, zone);
+        selected.classList.remove('selected');
+        selected = null;
+      }
+    });
+  });
+
+  function placeCard(card, zone) {
+    const target = zone.classList.contains('group')
+      ? zone.querySelector('.dropzone') : zone;
+    target.appendChild(card);
+    card.classList.remove('correct', 'wrong');
+  }
+
+  // Проверка
+  document.getElementById('checkBtn').addEventListener('click', () => {
+    let right = 0, total = 0;
+    document.querySelectorAll('.card').forEach(card => {
+      const zone = card.closest('.group');
+      const ok = zone && zone.dataset.group === card.dataset.answer;
+      card.classList.toggle('correct', ok);
+      card.classList.toggle('wrong', !ok);
+      total++;
+      if (ok) right++;
+    });
+    const res = document.getElementById('result');
+    if (right === total) {
+      res.style.color = '#4caf50';
+      res.textContent = 'Здорово, у тебя получилось! Все ' + total +
+                        ' из ' + total + ' правильно!';
+    } else {
+      res.style.color = '#f44336';
+      res.textContent = 'Правильно: ' + right + ' из ' + total +
+                        '. Красные карточки — в другой группе.';
+    }
+  });
+
+  // Сброс
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    document.querySelectorAll('.card').forEach(card => {
+      card.classList.remove('correct', 'wrong', 'selected');
+      cardsEl.appendChild(card);
+    });
+    document.getElementById('result').textContent = '';
+  });
+</script>
+</body>
+</html>
 
