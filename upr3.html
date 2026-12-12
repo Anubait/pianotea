@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Музыкальный кроссворд</title>
   <style>
     :root {
@@ -31,6 +32,7 @@
       gap: 12px;
       flex-wrap: wrap;
       justify-content: center;
+      align-items: center;
     }
     button {
       padding: 8px 16px;
@@ -63,11 +65,14 @@
       font-size: 20px;
       font-weight: bold;
       user-select: none;
+      -webkit-user-select: none;
       position: relative;
+      cursor: pointer;
     }
     .cell.empty {
       background: var(--bg);
       border: none;
+      cursor: default;
     }
     .cell.number::after {
       content: attr(data-number);
@@ -105,6 +110,52 @@
       min-width: 24px;
       display: inline-block;
     }
+    /* Окно победы */
+    #winOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    #winOverlay.show { display: flex; }
+    #winBox {
+      background: #fff;
+      border-radius: 14px;
+      padding: 28px 36px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      color: #333;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    }
+    #winBox .time { color: #36a5eb; margin-top: 8px; font-size: 18px; }
+    #winOk {
+      margin-top: 16px;
+      padding: 10px 32px;
+      border: none;
+      border-radius: 24px;
+      background: #36a5eb;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    /* Невидимое поле для мобильной клавиатуры */
+    #kb {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0.01;
+      border: 0;
+      padding: 0;
+      font-size: 16px; /* чтобы iOS не зумил */
+      background: transparent;
+      z-index: -1;
+    }
     @media (max-width: 768px) {
       .clues { grid-template-columns: 1fr; }
       .grid-container {
@@ -117,7 +168,7 @@
   </style>
 </head>
 <body>
-  <h1>Музыкальный кроссворд</h1>
+  <h1>Музыкальный кроссворд — Открытое занятие</h1>
   <div class="controls">
     <span class="timer">Время: <span id="timer">00:00</span></span>
     <button id="checkBtn">Проверить</button>
@@ -135,12 +186,22 @@
     </div>
   </div>
 
+  <!-- Окно победы -->
+  <div id="winOverlay">
+    <div id="winBox">
+      Ты молодец! Кроссворд полностью решён 🎉
+      <div class="time">Время: <span id="winTime">00:00</span></div>
+      <button id="winOk">OK</button>
+    </div>
+  </div>
+
+  <!-- Невидимое поле ввода: получает фокус при касании клетки,
+       чтобы на Android поднялась клавиатура -->
+  <input type="text" id="kb" autocomplete="off" autocorrect="off"
+         autocapitalize="characters" spellcheck="false">
+
   <script>
     // Координаты (0-базные): r — строка, c — столбец
-    // 1-базные: скрипичный (8,6), оркестр (22,4), дирижёр (13,5), хор (6,2),
-    // композитор (1,11), опера (6,3), балет (5,8), нотоносец (15,6),
-    // ноты (16,3), диез (11,5), целая (19,1), пауза (4,11),
-    // громкоти́хо (9,2), сфорцандо (14,4), диминуэндо (7,10)
     const words = [
       { id: 1,  word: 'скрипичный',   dir: 'v', r: 7,  c: 5 },
       { id: 2,  word: 'оркестр',      dir: 'h', r: 21, c: 3 },
@@ -185,8 +246,15 @@
               .replace(/[^а-я]/g, '');
     }
 
+    // Размеры сетки
+    const ROWS = Math.max(...words.map(w =>
+      w.dir === 'v' ? w.r + normalize(w.word).length : w.r + 1));
+    const COLS = Math.max(...words.map(w =>
+      w.dir === 'h' ? w.c + normalize(w.word).length : w.c + 1));
+
     // Построение сетки клеток
     const gridEl = document.getElementById('grid');
+    const kb = document.getElementById('kb');
     const cells = {}; // ключ "r,c" -> объект клетки
 
     function buildGrid() {
@@ -251,8 +319,12 @@
 
     // Ввод букв
     let activeCell = null;
+    let solved = false;
 
     function onCellClick(r, c) {
+      // Фокус ставим СИНХРОННО, внутри обработчика касания —
+      // только так Android показывает клавиатуру
+      kb.focus({ preventScroll: true });
       activeCell = cells[r + ',' + c];
       highlightWords(r, c);
     }
@@ -272,29 +344,40 @@
       cell.el.style.outline = '2px solid #ff9800';
     }
 
-    document.addEventListener('keydown', (e) => {
-      if (!activeCell) return;
-      const letter = e.key.toUpperCase();
-      if (/^[А-ЯЁ]$/.test(letter)) {
-        activeCell.letter = letter;
-        activeCell.el.textContent = letter;
-        e.preventDefault();
-        // Автопереход к следующей клетке слова
-        const w = activeCell.words[0];
-        if (w) {
-          const len = normalize(w.word).length;
-          const idx = (w.dir === 'v' ? activeCell.r - w.r
-                                     : activeCell.c - w.c) + 1;
-          if (idx < len) {
-            const rr = w.dir === 'v' ? w.r + idx : w.r;
-            const cc = w.dir === 'h' ? w.c + idx : w.c;
-            onCellClick(rr, cc);
-          }
+    function enterLetter(cell, ch) {
+      const norm = normalize(ch);
+      if (norm.length !== 1) return;
+      cell.letter = norm.toUpperCase();
+      cell.el.textContent = cell.letter;
+      // Автопереход к следующей клетке первого слова
+      const w = cell.words[0];
+      if (w) {
+        const len = normalize(w.word).length;
+        const idx = (w.dir === 'v' ? cell.r - w.r
+                                   : cell.c - w.c) + 1;
+        if (idx < len) {
+          const rr = w.dir === 'v' ? w.r + idx : w.r;
+          const cc = w.dir === 'h' ? w.c + idx : w.c;
+          if (cells[rr + ',' + cc]) onCellClick(rr, cc);
         }
-      } else if (e.key === 'Backspace') {
+      }
+    }
+
+    // Ввод читаем из невидимого поля — так работает и экранная,
+    // и обычная клавиатура. Событие keydown на документе убрали,
+    // чтобы буквы не вводились дважды.
+    kb.addEventListener('input', () => {
+      const v = kb.value;
+      kb.value = '';
+      if (!activeCell || !v) return;
+      for (const ch of v) enterLetter(activeCell, ch);
+    });
+
+    kb.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && activeCell) {
+        e.preventDefault();
         activeCell.letter = '';
         activeCell.el.textContent = '';
-        e.preventDefault();
       }
     });
 
@@ -308,7 +391,8 @@
           const rr = w.dir === 'v' ? w.r + i : w.r;
           const cc = w.dir === 'h' ? w.c + i : w.c;
           const cell = cells[rr + ',' + cc];
-          const good = cell.letter === answer[i];
+          // сравниваем с нормализацией: Ё считается как Е
+          const good = normalize(cell.letter || '').toUpperCase() === answer[i];
           cell.el.classList.toggle('success', good);
           cell.el.classList.toggle('error', !good);
           if (!good) ok = false;
@@ -318,12 +402,23 @@
         if (!ok) allCorrect = false;
       });
       if (allCorrect) {
+        solved = true;
         playSound(true);
-        alert('Поздравляем! Кроссворд полностью решён 🎉\nВремя: ' +
-              timerEl.textContent);
+        clearInterval(timerId);
+        timerId = null;
+        document.getElementById('winTime').textContent = timerEl.textContent;
+        document.getElementById('winOverlay').classList.add('show');
       } else {
         playSound(false);
       }
+    });
+
+    // Окно победы
+    document.getElementById('winOk').addEventListener('click', () =>
+      document.getElementById('winOverlay').classList.remove('show'));
+    document.getElementById('winOverlay').addEventListener('click', e => {
+      if (e.target.id === 'winOverlay')
+        document.getElementById('winOverlay').classList.remove('show');
     });
 
     // Сброс
@@ -339,13 +434,17 @@
       seconds = 0;
       timerEl.textContent = '00:00';
       timerId = null;
+      solved = false;
+      activeCell = null;
+      document.querySelectorAll('.cell').forEach(el =>
+        el.style.outline = '');
     });
 
     // Таймер
     const timerEl = document.getElementById('timer');
     let seconds = 0, timerId = null;
     gridEl.addEventListener('click', () => {
-      if (!timerId) {
+      if (!timerId && !solved) {
         timerId = setInterval(() => {
           seconds++;
           const m = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -379,12 +478,6 @@
         osc.stop(audioCtx.currentTime + 0.4);
       } catch (err) { /* звук не критичен */ }
     }
-
-    // Размеры сетки
-    const ROWS = Math.max(...words.map(w =>
-      w.dir === 'v' ? w.r + normalize(w.word).length : w.r + 1));
-    const COLS = Math.max(...words.map(w =>
-      w.dir === 'h' ? w.c + normalize(w.word).length : w.c + 1));
 
     // Запуск
     buildGrid();
