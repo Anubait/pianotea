@@ -515,7 +515,7 @@ function buildLobby(){
       '<div class="GFlabel">Введи своё имя:</div>'+
       '<input id="GFname" class="GFinput" type="text" maxlength="20" value="Игрок">'+
       '<div class="GFmodes">'+
-        '<div id="GFsingle" class="GFmode"><img src="'+IMGPATH('sp.png')+'"><span>Играть</span></div>'+
+        '<div id="GFsingle" class="GFmode"><img src="('sp.png')+'"><span>Играть</span></div>'+
       '</div>'+
       '<div class="GFhint" id="GFhint"></div>'+
     '</div>';
@@ -834,32 +834,32 @@ function createRennbahn(x) {
 	 rennbahn += '<div id="top" class="top" style="text-align:center">';
 	   rennbahn += '<div id="scoreboard" class="scoreboard">';
 		 rennbahn += '<div id="rounds" class="rounds">' + runde + '/' + QUESTIONS_IN_THIS_GAME + '</div>';	 
-		 rennbahn += '<img src="'+IMGPATH('scoreboard.png')+'" style="width:7%;"/>';
+		 rennbahn += '<img src="('scoreboard.png')+'" style="width:7%;"/>';
 	   rennbahn += '</div>';
-	   rennbahn += '<img src="'+IMGPATH('rennbahnoben2.png')+'" style="width:100%" alt="top"/>';
+	   rennbahn += '<img src="('rennbahnoben2.png')+'" style="width:100%" alt="top"/>';
 	 rennbahn += '</div>'; 
 	 for(var i = 0; i < players.length; i++){
 	  rennbahn += '<div id="outer' + i + '" class="outer">'
 	  
 		rennbahn += '<div id="finishFlag' + i + '" class="finishflag">';
-		  rennbahn += '<img src="'+IMGPATH('finished.png')+'" style="width: 10%;margin-top: -7%;margin-left: 20%;" alt="finished.png">';
+		  rennbahn += '<img src="('finished.png')+'" style="width: 10%;margin-top: -7%;margin-left: 20%;" alt="finished.png">';
 		rennbahn += '</div>';
 		
 		rennbahn += '<div id="track" class="track"> ';
-		  rennbahn += '<div id="horse' + i +'" class="horsediv"><img class="horseimg" src='+IMGPATH('horse_'+jockeyColor[i]+jockeyColor[i]+'.png')+'></div>';
+		  rennbahn += '<div id="horse' + i +'" class="horsediv"><img class="horseimg" src=('horse_'+jockeyColor[i]+jockeyColor[i]+'.png')+'></div>';
 		  rennbahn += '<div id="playername' + i + '" class="playername">' + players[i].name + '</div>';
           rennbahn += '<div class="playerscore"><span id="playerscore' + i + '">0</span>/' + QUESTIONS_IN_THIS_GAME + '</div>'; 
 		rennbahn += '</div>';
 		
 		rennbahn += '<div id="finish'+i+'" class="finish">';
-		  rennbahn += '<img src="'+IMGPATH('finishLine.png')+'" style="width:1.3%;margin-left:100%;" alt=""/>';
+		  rennbahn += '<img src="('finishLine.png')+'" style="width:1.3%;margin-left:100%;" alt=""/>';
 		rennbahn += '</div>';
 	  
-	   rennbahn += '<img src="'+IMGPATH('rennbahntrack.png')+'" style="width:100%;overflow:hidden;">';
+	   rennbahn += '<img src="('rennbahntrack.png')+'" style="width:100%;overflow:hidden;">';
 	  rennbahn += '</div>';
 	 }
 
- rennbahn += '<div id="bottom" class="bottom"><img src="'+IMGPATH('rennbahnunten.png')+'" style="width:100%;"/></div>';
+ rennbahn += '<div id="bottom" class="bottom"><img src="('rennbahnunten.png')+'" style="width:100%;"/></div>';
  
  document.getElementById('rennbahn').innerHTML = rennbahn;
  document.getElementById('filler').style.display = 'block';
